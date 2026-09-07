@@ -1,6 +1,8 @@
 name = "etsy-dash-app"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
+main = ".open-next/worker.js"
+assets = { directory = ".open-next/assets", binding = "ASSETS" }
 
 # D1 database binding
 [[d1_databases]]
@@ -11,7 +13,7 @@ migrations_dir = "drizzle"
 
 # Environment variables (non-secret). Secrets go in `wrangler secret put`
 [vars]
-NEXT_PUBLIC_APP_URL = "https://etsy-dash-app.pages.dev"
+NEXT_PUBLIC_APP_URL = "https://etsy-dash-app.examanet-poc.workers.dev"
 ETSY_SHOP_ID = "7920777"
 ETSY_USER_ID = "31348381"
 ETSY_SHOP_NAME = "THMWorks"
