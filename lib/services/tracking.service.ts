@@ -6,8 +6,7 @@ import { buildRegisterItem } from "../tracking17/etsy-mapping";
 import { mapSeventeenTrackStatus } from "../tracking17/status-mapper";
 import { logger } from "../logger";
 import { hasRealTracking17Credentials } from "../env";
-import { prisma } from "../db";
-import type { Order } from "@prisma/client";
+import type { Order } from "../db/schema";
 
 /**
  * Tracking service: pushes tracking numbers to 17TRACK and pulls updates.
@@ -160,39 +159,32 @@ export const trackingService = {
 
         // Update order if status changed
         if (order.status !== appStatus) {
-          await prisma.order.update({
-            where: { id: order.id },
-            data: {
-              status: appStatus,
-              trackingSlug: String(accepted.carrier ?? carrier),
-              lastTrackingUpdate: new Date(),
-              deliveryDate:
-                appStatus === "DELIVERED" ? new Date() : undefined,
-            },
+          await ordersRepository.update(order.id, {
+            status: appStatus,
+            trackingSlug: String(accepted.carrier ?? carrier),
+            lastTrackingUpdate: new Date(),
+            deliveryDate: appStatus === "DELIVERED" ? new Date() : undefined,
           });
           updated++;
         } else {
           // Just update timestamp
-          await prisma.order.update({
-            where: { id: order.id },
-            data: { lastTrackingUpdate: new Date() },
+          await ordersRepository.update(order.id, {
+            lastTrackingUpdate: new Date(),
           });
         }
 
         // Insert latest event
         if (trackInfo.tracking_event_list?.[0]) {
           const evt = trackInfo.tracking_event_list[0];
-          await prisma.trackingEvent.create({
-            data: {
-              orderId: order.id,
-              status: evt.sub_status ?? evt.status ?? "Unknown",
-              appStatus,
-              description: evt.description ?? `Status: ${appStatus}`,
-              location: evt.location ?? null,
-              eventDate: evt.time_iso8601
-                ? new Date(evt.time_iso8601)
-                : new Date(),
-            },
+          await trackingRepository.create({
+            orderId: order.id,
+            status: evt.sub_status ?? evt.status ?? "Unknown",
+            appStatus,
+            description: evt.description ?? `Status: ${appStatus}`,
+            location: evt.location ?? null,
+            eventDate: evt.time_iso8601
+              ? new Date(evt.time_iso8601)
+              : new Date(),
           });
           eventsAdded++;
         }
@@ -217,25 +209,16 @@ export const trackingService = {
       return { pushed: 0, total: 0 };
     }
 
-    const orders = await prisma.order.findMany({
-      where: {
-        trackingNumber: { not: null },
-        trackingSlug: null,
-      },
-      take: limit,
-    });
+    const orders = await ordersRepository.listForTrackingPush(limit);
 
     let pushed = 0;
     for (const order of orders) {
       const tracking = await this.pushTrackingForOrder(order);
       if (tracking) {
-        await prisma.order.update({
-          where: { id: order.id },
-          data: {
-            trackingSlug: tracking.slug,
-            trackingCarrier: tracking.slug,
-            lastTrackingUpdate: new Date(),
-          },
+        await ordersRepository.update(order.id, {
+          trackingSlug: tracking.slug,
+          trackingCarrier: tracking.slug,
+          lastTrackingUpdate: new Date(),
         });
         pushed++;
       }

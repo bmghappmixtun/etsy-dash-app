@@ -15,7 +15,7 @@ export function TokenRefreshButton() {
     setLoading(true);
     try {
       const res = await fetch("/api/auth/refresh-token", { method: "POST" });
-      const data = await res.json();
+      const data: any = await res.json();
       if (!res.ok) throw new Error(data.error || "Refresh failed");
       toast.success("Token refreshed");
       router.refresh();

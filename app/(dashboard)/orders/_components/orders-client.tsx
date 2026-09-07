@@ -7,7 +7,7 @@ import { StatusFilter } from "@/components/filters/status-filter";
 import { CountryFilter } from "@/components/filters/country-filter";
 import { CarrierFilter } from "@/components/filters/carrier-filter";
 import { Card, CardContent } from "@/components/ui/card";
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
@@ -72,14 +72,14 @@ export function OrdersClient() {
       fetch("/api/analytics/countries").then((r) => r.json()),
       fetch("/api/orders?pageSize=1").then((r) => r.json()).catch(() => null),
     ])
-      .then(([c, _]) => {
+      .then(([c, _]: any) => {
         if (c.countries) setCountries(c.countries);
       })
       .catch(() => {});
     // Load carriers via direct DB query through API
     fetch("/api/orders?pageSize=100")
       .then((r) => r.json())
-      .then((d) => {
+      .then((d: any) => {
         const carrierMap = new Map<string, number>();
         d.items?.forEach((o: OrderRow) => {
           if (o.trackingCarrier) {
@@ -115,7 +115,7 @@ export function OrdersClient() {
 
     fetch(`/api/orders?${params.toString()}`)
       .then((r) => r.json())
-      .then((d) => {
+      .then((d: any) => {
         setData(d);
         setIsLoading(false);
       })
@@ -126,7 +126,7 @@ export function OrdersClient() {
     setSyncing(true);
     try {
       const res = await fetch("/api/orders/sync", { method: "POST" });
-      const data = await res.json();
+      const data: any = await res.json();
       if (!res.ok) throw new Error(data.error || "Sync failed");
       toast.success(`Synced ${data.synced} orders`);
       // Refresh

@@ -8,7 +8,7 @@
  * Customs-related codes are CRITICAL for the user (La Poste Tunisienne → customs hold is common).
  */
 
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "../db/schema";
 import type {
   SeventeenTrackMainStatus,
   SeventeenTrackSubStatus,

@@ -36,7 +36,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
   if (!order) notFound();
 
   const country = getCountryInfo(order.country);
-  const totalItems = order.orderItems.reduce((acc, i) => acc + i.quantity, 0);
+  const totalItems = order.orderItems.reduce((acc, i: any) => acc + i.quantity, 0);
   const deliveryDays =
     order.shippedDate && order.deliveryDate
       ? daysBetween(order.shippedDate, order.deliveryDate)
@@ -131,7 +131,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
             <div className="flex justify-between">
               <span className="text-muted-foreground">Total</span>
               <span className="font-bold text-base">
-                {formatCurrency(order.price.toString(), order.currency)}
+                {formatCurrency(((order as any).price ?? (order as any).priceCents / 100).toString(), order.currency)}
               </span>
             </div>
             <Separator />
@@ -176,7 +176,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
           <CardTitle className="text-base">Items</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          {order.orderItems.map((item) => (
+          {order.orderItems.map((item: any) => (
             <div
               key={item.id}
               className="flex items-center justify-between rounded-md border p-3"
@@ -197,7 +197,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
               <div className="text-right shrink-0">
                 <p className="text-sm font-medium">×{item.quantity}</p>
                 <p className="text-xs text-muted-foreground">
-                  {formatCurrency(item.price.toString(), order.currency)}
+                  {formatCurrency(((item as any).price ?? (item as any).priceCents / 100).toString(), order.currency)}
                 </p>
               </div>
             </div>

@@ -15,8 +15,8 @@ export async function runRefreshTracking() {
 
     await syncLogsRepository.complete(log.id, {
       status: result.errors > 0 ? "PARTIAL" : "SUCCESS",
-      trackingUpdated: result.updated,
-      errorsCount: result.errors,
+      ordersSynced: result.updated,
+      metadata: { trackingUpdated: result.updated, errors: result.errors },
     });
 
     logger.info("Tracking refresh complete", result);

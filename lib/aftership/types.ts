@@ -3,7 +3,7 @@
  * https://www.aftership.com/docs/tracking
  */
 
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "../db/schema";
 
 export interface AfterShipTracking {
   id: string;

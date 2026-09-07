@@ -15,7 +15,7 @@ export function SyncButton({ disabled }: { disabled?: boolean }) {
     setLoading(true);
     try {
       const res = await fetch("/api/orders/sync", { method: "POST" });
-      const data = await res.json();
+      const data: any = await res.json();
       if (!res.ok) throw new Error(data.error || "Sync failed");
       toast.success(`Synced ${data.synced} orders`);
       router.refresh();

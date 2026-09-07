@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { getDb } from "@/lib/db";
+import { ordersRepository } from "@/lib/repositories/orders.repository";
+import { trackingRepository } from "@/lib/repositories/tracking.repository";
+import { syncLogsRepository } from "@/lib/repositories/sync-logs.repository";
 import { logger } from "@/lib/logger";
 import {
   parseWebhookPayload,
@@ -75,18 +78,7 @@ export async function POST(req: NextRequest) {
         const appStatus = mapSeventeenTrackStatus(main, sub);
 
         // Find the order by tracking number
-        const order = await prisma.order.findFirst({
-          where: { trackingNumber: number },
-          select: {
-            id: true,
-            status: true,
-            trackingCarrier: true,
-            wasDelivered: true, // Etsy's terminal truth (from was_delivered flag)
-            wasShipped: true,
-            receiptStatus: true, // Etsy's raw status ("Completed" is the real "delivered" signal)
-            deliveryDate: true,
-          },
-        });
+        const order = await ordersRepository.findByTrackingNumber(number);
 
         if (!order) {
           // Order not found in our DB (might have been deleted, or tracking is not for us)
@@ -103,13 +95,10 @@ export async function POST(req: NextRequest) {
         if (isEtsyTerminal) {
           // Etsy already says done - don't override with 17TRACK
           if (order.status !== "DELIVERED") {
-            await prisma.order.update({
-              where: { id: order.id },
-              data: {
-                status: "DELIVERED",
-                deliveryDate: order.deliveryDate ?? new Date(),
-                lastTrackingUpdate: new Date(),
-              },
+            await ordersRepository.update(order.id, {
+              status: "DELIVERED",
+              deliveryDate: order.deliveryDate ? new Date(order.deliveryDate) : new Date(),
+              lastTrackingUpdate: new Date(),
             });
             updated++;
           }
@@ -117,21 +106,12 @@ export async function POST(req: NextRequest) {
         }
 
         // Update order status + tracking info
-        await prisma.order.update({
-          where: { id: order.id },
-          data: {
-            status: appStatus,
-            trackingSlug: carrier ? String(carrier) : order.trackingCarrier,
-            trackingCarrier: carrier
-              ? String(carrier)
-              : order.trackingCarrier,
-            lastTrackingUpdate: new Date(),
-            shippedDate: track_info.est_delivery_time
-              ? undefined // don't override if set
-              : undefined,
-            deliveryDate:
-              appStatus === "DELIVERED" ? new Date() : undefined,
-          },
+        await ordersRepository.update(order.id, {
+          status: appStatus,
+          trackingSlug: carrier ? String(carrier) : order.trackingCarrier,
+          trackingCarrier: carrier ? String(carrier) : order.trackingCarrier,
+          lastTrackingUpdate: new Date(),
+          deliveryDate: appStatus === "DELIVERED" ? new Date() : undefined,
         });
 
         // Create a TrackingEvent for the latest status
@@ -140,19 +120,17 @@ export async function POST(req: NextRequest) {
             track_info.tracking_event_list?.[0]?.time_iso8601
               ? new Date(track_info.tracking_event_list[0].time_iso8601)
               : new Date();
-          await prisma.trackingEvent.create({
-            data: {
-              orderId: order.id,
-              status: track_info.latest_status.sub_status ?? "Unknown",
-              appStatus,
-              description:
-                track_info.latest_status.sub_status_descr ??
-                track_info.latest_status.status ??
-                "Tracking updated",
+          await trackingRepository.create({
+            orderId: order.id,
+            status: track_info.latest_status.sub_status ?? "Unknown",
+            appStatus,
+            description:
+              track_info.latest_status.sub_status_descr ??
+              track_info.latest_status.status ??
+              "Tracking updated",
               location:
                 track_info.tracking_event_list?.[0]?.location ?? null,
               eventDate: eventTime,
-            },
           });
           eventsAdded++;
         }
@@ -170,18 +148,16 @@ export async function POST(req: NextRequest) {
 
     // Log to sync_logs for visibility
     try {
-      await prisma.syncLog.create({
-        data: {
-          type: "TRACKING_REFRESH",
-          status: errors.length > 0 ? "PARTIAL" : "SUCCESS",
-          ordersSynced: updated,
-          metadata: {
-            source: "17track-webhook",
-            accepted: payload.data.accepted.length,
-            rejected: payload.data.rejected.length,
-            eventsAdded,
-            errors,
-          },
+      const log = await syncLogsRepository.start("TRACKING_REFRESH");
+      await syncLogsRepository.complete(log.id, {
+        status: errors.length > 0 ? "PARTIAL" : "SUCCESS",
+        ordersSynced: updated,
+        metadata: {
+          source: "17track-webhook",
+          accepted: payload.data.accepted.length,
+          rejected: payload.data.rejected.length,
+          eventsAdded,
+          errors,
         },
       });
     } catch (err) {
@@ -190,7 +166,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Return 200 quickly (17TRACK requires < 5s response)
     return NextResponse.json({
       success: true,
       updated,
@@ -201,7 +176,6 @@ export async function POST(req: NextRequest) {
     logger.error("17TRACK webhook handler error", {
       error: err instanceof Error ? err.message : String(err),
     });
-    // Still return 200 to avoid 17TRACK retries on our errors
     return NextResponse.json({ success: false }, { status: 200 });
   }
 }

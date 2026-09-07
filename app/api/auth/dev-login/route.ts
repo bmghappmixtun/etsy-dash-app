@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { usersRepository } from "@/lib/repositories/users.repository";
 import { createSession } from "@/lib/session";
 import { env } from "@/lib/env";
 
@@ -20,7 +20,7 @@ export async function POST() {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const user = await prisma.user.findFirst();
+  const user = await usersRepository.findFirst();
   if (!user) {
     return NextResponse.json(
       { error: "No user found. Run `npm run db:seed` first." },

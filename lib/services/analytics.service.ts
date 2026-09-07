@@ -1,7 +1,6 @@
 import { ordersRepository } from "../repositories/orders.repository";
 import { dailyMetricsRepository } from "../repositories/daily-metrics.repository";
 import type { OrdersListFilters } from "../repositories/orders.repository";
-import { prisma } from "../db";
 
 /**
  * Analytics service: pre-computes daily metrics, exposes aggregated views.
@@ -91,17 +90,12 @@ export const analyticsService = {
     const end = new Date(date);
     end.setHours(23, 59, 59, 999);
 
-    const orders = await prisma.order.findMany({
-      where: { createdAt: { gte: start, lte: end } },
-      select: {
-        status: true,
-        country: true,
-        trackingCarrier: true,
-        price: true,
-        shippedDate: true,
-        deliveryDate: true,
-      },
+    const ordersResult = await ordersRepository.list({
+      startDate: start,
+      endDate: end,
+      pageSize: 10000, // big enough for a day's worth
     });
+    const orders = ordersResult.items;
 
     const delivered = orders.filter((o) => o.status === "DELIVERED");
     const inTransit = orders.filter((o) => o.status === "IN_TRANSIT");

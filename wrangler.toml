@@ -1,0 +1,22 @@
+name = "etsy-dash-app"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 database binding
+[[d1_databases]]
+binding = "DB"
+database_name = "etsy-dash-app-db"
+database_id = "89c8a312-6b9e-4651-9fc4-cf4397c11214"
+migrations_dir = "drizzle"
+
+# Environment variables (non-secret). Secrets go in `wrangler secret put`
+[vars]
+NEXT_PUBLIC_APP_URL = "https://etsy-dash-app.pages.dev"
+ETSY_SHOP_ID = "7920777"
+ETSY_USER_ID = "31348381"
+ETSY_SHOP_NAME = "THMWorks"
+ETSY_SCOPES = "transactions_r"
+
+# Cron triggers
+[triggers]
+crons = ["0,30 * * * *"]  # every 30 min, like the old Vercel cron

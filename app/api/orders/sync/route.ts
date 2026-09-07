@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
   let days: number | undefined;
   try {
-    const body = await req.json().catch(() => ({}));
+    const body: any = await req.json().catch(() => ({}));
     if (typeof body.days === "number" && body.days > 0) {
       days = body.days;
     }

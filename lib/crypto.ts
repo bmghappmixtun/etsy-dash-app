@@ -1,5 +1,9 @@
-import crypto from "node:crypto";
+import * as nodeCrypto from "node:crypto";
 import { env } from "./env";
+
+// Some Next 16 setups have trouble with `import crypto from "node:crypto"` default
+// export typing for `randomBytes`. Use the namespace import.
+const crypto = (nodeCrypto as any).default ?? nodeCrypto;
 
 /**
  * AES-256-GCM symmetric encryption for OAuth tokens at rest.

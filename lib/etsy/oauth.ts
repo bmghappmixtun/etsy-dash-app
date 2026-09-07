@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from "crypto";
+import * as nodeCrypto from "crypto";
+const { createHash, randomBytes } = nodeCrypto as any;
 import { generateToken } from "../crypto";
 
 /**

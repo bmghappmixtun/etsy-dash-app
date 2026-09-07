@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "../db/schema";
 import type { AfterShipTag } from "./types";
 
 /**

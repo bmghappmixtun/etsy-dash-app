@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
 import { sign, verify } from "./crypto";
-import { prisma } from "./db";
+import { usersRepository } from "./repositories/users.repository";
 
 /**
  * Session management.
@@ -54,16 +54,15 @@ export async function getSessionUser() {
   const userId = decode(cookie.value);
   if (!userId) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      etsyUserId: true,
-      shopId: true,
-      shopName: true,
-      tokenExpiresAt: true,
-    },
-  });
+  const userRow = await usersRepository.findById(userId);
+  if (!userRow) return null;
+  const user = {
+    id: userRow.id,
+    etsyUserId: userRow.etsyUserId,
+    shopId: userRow.shopId,
+    shopName: userRow.shopName,
+    tokenExpiresAt: new Date(userRow.tokenExpiresAt),
+  };
 
   return user;
 }

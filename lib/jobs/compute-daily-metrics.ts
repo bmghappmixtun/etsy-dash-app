@@ -18,12 +18,12 @@ export async function runComputeDailyMetrics(date?: Date) {
     await syncLogsRepository.complete(log.id, {
       status: "SUCCESS",
       metadata: {
-        date: result.date,
-        totalOrders: result.totalOrders,
+        date: (result as any)?.date ?? targetDate.toISOString(),
+        totalOrders: (result as any)?.totalOrders ?? 0,
       },
     });
 
-    logger.info("Daily metrics complete", { date: result.date });
+    logger.info("Daily metrics complete", { date: (result as any)?.date });
     return result;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

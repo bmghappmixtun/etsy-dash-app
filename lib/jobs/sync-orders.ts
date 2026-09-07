@@ -1,7 +1,9 @@
 import { syncLogsRepository } from "../repositories/sync-logs.repository";
 import { ordersService } from "../services/orders.service";
 import { trackingService } from "../services/tracking.service";
-import { prisma } from "../db";
+import { sql } from "drizzle-orm";
+import { getLocalDb } from "../db";
+import { orders, users } from "../db/schema";
 import { logger } from "../logger";
 
 /**
@@ -18,12 +20,18 @@ export async function runSyncOrders(options: { days?: number } = {}) {
 
   try {
     // Find the most recently updated order to know the cursor
-    const latestOrder = await prisma.order.findFirst({
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
-    });
+    const d = getLocalDb();
+    const latestOrderRows = await d
+      .select({ createdAt: orders.createdAt })
+      .from(orders)
+      .orderBy(sql`${orders.createdAt} DESC`)
+      .limit(1);
+    const latestOrder = latestOrderRows[0];
 
-    const userCount = await prisma.user.count();
+    const userCountRows = await d
+      .select({ c: sql<number>`count(*)` })
+      .from(users);
+    const userCount = userCountRows[0]?.c ?? 0;
     const isFirstRun = userCount === 0 || !latestOrder;
 
     let syncFilter: { minCreated?: number; minLastModified?: number } = {};
@@ -54,27 +62,27 @@ export async function runSyncOrders(options: { days?: number } = {}) {
     const trackingResult = await trackingService.pushMissingTrackings(50);
 
     const status =
-      result.errorsCount > 0
-        ? result.totalSynced > 0
+      (result as any).errorsCount > 0
+        ? (result as any).totalSynced > 0
           ? "PARTIAL"
           : "FAILED"
         : "SUCCESS";
 
     await syncLogsRepository.complete(log.id, {
       status,
-      ordersSynced: result.totalSynced,
-      errorsCount: result.errorsCount,
+      ordersSynced: (result as any).totalSynced,
       metadata: {
         isFirstRun,
         days: options.days,
         trackingsPushed: trackingResult.pushed,
         syncWindow,
+        errors: (result as any).errorsCount,
       },
     });
 
     logger.info("Sync orders complete", {
-      synced: result.totalSynced,
-      errors: result.errorsCount,
+      synced: (result as any).totalSynced,
+      errors: (result as any).errorsCount,
       trackingsPushed: trackingResult.pushed,
       syncWindow,
     });

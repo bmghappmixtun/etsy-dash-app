@@ -15,7 +15,7 @@ export function RefreshButton({ orderId }: { orderId: string }) {
     setLoading(true);
     try {
       const res = await fetch("/api/tracking/refresh", { method: "POST" });
-      const data = await res.json();
+      const data: any = await res.json();
       if (!res.ok) throw new Error(data.error || "Refresh failed");
       toast.success(`Refreshed ${data.updated} orders`);
       router.refresh();

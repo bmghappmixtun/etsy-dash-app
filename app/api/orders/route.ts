@@ -24,7 +24,7 @@ const querySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(25),
   sortBy: z
-    .enum(["createdAt", "deliveryDate", "lastTrackingUpdate", "status"])
+    .enum(["createdAt", "deliveryDate", "lastTrackingUpdate", "price"])
     .default("createdAt"),
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });

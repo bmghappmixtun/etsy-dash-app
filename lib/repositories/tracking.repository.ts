@@ -1,56 +1,73 @@
-import type { OrderStatus } from "@prisma/client";
-import { prisma } from "../db";
+/**
+ * Tracking events repository (Drizzle / D1).
+ */
+import { desc, eq, and, count } from "drizzle-orm";
+import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { trackingEvents, type NewTrackingEvent, type TrackingEvent, type OrderStatus } from "../db/schema";
+import { getLocalDb } from "../db";
+
+type RepoDB = BetterSQLite3Database<any>;
+let _db: RepoDB | null = null;
+function db(): RepoDB {
+  if (_db) return _db;
+  _db = getLocalDb() as any;
+  return _db as RepoDB;
+}
 
 export const trackingRepository = {
-  /**
-   * Idempotent insert: skips on unique conflict.
-   * Returns number of NEW events inserted.
-   */
-  async appendEvents(
-    orderId: string,
-    events: {
-      status: string;
-      appStatus: OrderStatus;
-      description: string;
-      location: string | null;
-      eventDate: Date;
-    }[],
-  ): Promise<number> {
-    if (events.length === 0) return 0;
-
-    let inserted = 0;
-    for (const event of events) {
-      try {
-        await prisma.trackingEvent.create({
-          data: {
-            orderId,
-            ...event,
-          },
-        });
-        inserted++;
-      } catch (err) {
-        // Unique constraint violation = already exists, skip
-        if (
-          err instanceof Error &&
-          (err.message.includes("Unique constraint") ||
-            err.message.includes("P2002"))
-        ) {
-          continue;
-        }
-        throw err;
-      }
+  async create(data: {
+    orderId: string;
+    status: string;        // raw 17TRACK tag
+    appStatus: OrderStatus; // mapped status
+    description: string;
+    location?: string | null;
+    eventDate: Date;
+  }) {
+    const d = db();
+    const id = `te_${data.orderId}_${data.eventDate.getTime()}_${Math.random().toString(36).slice(2, 6)}`;
+    const values: NewTrackingEvent = {
+      id,
+      orderId: data.orderId,
+      status: data.status,
+      appStatus: data.appStatus,
+      description: data.description,
+      location: data.location ?? null,
+      eventDate: data.eventDate.getTime(),
+    };
+    try {
+      await d.insert(trackingEvents).values(values);
+    } catch (e) {
+      // Duplicate (unique index on orderId+eventDate+status+location) — ignore
+      if (!(e instanceof Error && e.message.includes("UNIQUE"))) throw e;
     }
-    return inserted;
+    return values;
   },
 
-  async findByOrderId(orderId: string) {
-    return prisma.trackingEvent.findMany({
-      where: { orderId },
-      orderBy: { eventDate: "desc" },
-    });
+  async listForOrder(orderId: string) {
+    const d = db();
+    return d
+      .select()
+      .from(trackingEvents)
+      .where(eq(trackingEvents.orderId, orderId))
+      .orderBy(desc(trackingEvents.eventDate));
   },
 
-  async deleteByOrderId(orderId: string) {
-    return prisma.trackingEvent.deleteMany({ where: { orderId } });
+  async getLatestForOrder(orderId: string) {
+    const d = db();
+    const rows = await d
+      .select()
+      .from(trackingEvents)
+      .where(eq(trackingEvents.orderId, orderId))
+      .orderBy(desc(trackingEvents.eventDate))
+      .limit(1);
+    return rows[0] ?? null;
+  },
+
+  async count() {
+    const d = db();
+    const rows: any = await d
+      .select({ c: count() })
+      .from(trackingEvents);
+    return rows[0]?.c ?? 0;
   },
 };

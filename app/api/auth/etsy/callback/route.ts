@@ -74,17 +74,28 @@ export async function GET(req: NextRequest) {
       Date.now() + tokenResponse.expires_in * 1000,
     );
 
-    // Upsert user (single-user: delete + create)
+    // Upsert user (single-user: replace existing)
     // Note: Etsy doesn't return scope in token response, so use env var
-    const dbUser = await usersRepository.upsert({
+    const existing = await usersRepository.findFirst();
+    const newId = existing?.id ?? `usr_${Date.now()}`;
+    const now = Date.now();
+    await usersRepository.create({
+      id: newId,
       etsyUserId: userId,
       shopId,
       shopName,
-      accessToken: enc.accessToken,
-      refreshToken: enc.refreshToken,
-      tokenExpiresAt,
+      accessToken: enc.accessToken.ciphertext,
+      accessTokenIv: enc.accessToken.iv,
+      accessTokenAuth: enc.accessToken.authTag,
+      refreshToken: enc.refreshToken.ciphertext,
+      refreshTokenIv: enc.refreshToken.iv,
+      refreshTokenAuth: enc.refreshToken.authTag,
+      tokenExpiresAt: tokenExpiresAt.getTime(),
       scopes: env.ETSY_SCOPES,
-    });
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    } as any);
+    const dbUser = (await usersRepository.findFirst())!;
 
     // Set session cookie
     await createSession(dbUser.id);

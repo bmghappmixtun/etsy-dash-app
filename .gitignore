@@ -62,3 +62,7 @@ Thumbs.db
 lib/tracking17/data/carriers.json
 lib/tracking17/data/etsy-to-17track-mapping.txt
 .worktrees/
+.open-next/
+.local.db.sqlite
+d1-data/
+.wrangler/

@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import * as tracking17 from "@/lib/tracking17/client";
 import { buildRegisterItem } from "@/lib/tracking17/etsy-mapping";
-import { prisma } from "@/lib/db";
+import { ordersRepository } from "@/lib/repositories/orders.repository";
 import { logger } from "@/lib/logger";
+import { sql, and } from "drizzle-orm";
+import { orders } from "@/lib/db/schema";
+import { getLocalDb } from "@/lib/db";
 
 /**
  * POST /api/admin/push-trackings
  * One-time batch push of all existing trackings to 17TRACK.
- * Uses Etsy's trackingCarrier (destination carrier) to map to 17TRACK codes.
- * Admin-only. After deploy of 17TRACK integration, call this once.
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
@@ -17,15 +18,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Optional: ?force=true to re-push even orders that already have trackingSlug
   const url = new URL(req.url);
   const force = url.searchParams.get("force") === "true";
 
+  const d = getLocalDb();
   const where = force
-    ? { trackingNumber: { not: null } }
-    : { trackingNumber: { not: null }, trackingSlug: null };
+    ? sql`${orders.trackingNumber} IS NOT NULL`
+    : and(sql`${orders.trackingNumber} IS NOT NULL`, sql`${orders.trackingSlug} IS NULL`);
 
-  const total = await prisma.order.count({ where });
+  const totalRows = await d.select({ c: sql<number>`count(*)` }).from(orders).where(where);
+  const total = totalRows[0]?.c ?? 0;
   console.log(
     `[push-trackings] Starting batch push of ${total} orders${force ? " (force)" : ""}`,
   );
@@ -37,17 +39,18 @@ export async function POST(req: NextRequest) {
   const BATCH = 40;
 
   while (true) {
-    const orders = await prisma.order.findMany({
-      where,
-      take: BATCH,
-      skip: offset,
-      orderBy: { createdAt: "desc" },
-    });
+    const ordersList = await d
+      .select()
+      .from(orders)
+      .where(where)
+      .orderBy(sql`${orders.createdAt} DESC`)
+      .limit(BATCH)
+      .offset(offset);
 
-    if (orders.length === 0) break;
+    if (ordersList.length === 0) break;
 
     // Build items with Etsy → 17TRACK carrier mapping
-    const items = orders
+    const items = ordersList
       .filter((o) => o.trackingNumber)
       .map((o) =>
         buildRegisterItem(o.trackingNumber as string, o.trackingCarrier, {
@@ -56,7 +59,6 @@ export async function POST(req: NextRequest) {
         }),
       );
 
-    // Track carriers per tracking number (filled by each register call)
     const carrierByNumber = new Map<string, number>();
 
     try {
@@ -96,17 +98,14 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      for (const order of orders) {
+      for (const order of ordersList) {
         if (!order.trackingNumber) continue;
         const carrier = carrierByNumber.get(order.trackingNumber);
         if (carrier) {
-          await prisma.order.update({
-            where: { id: order.id },
-            data: {
-              trackingSlug: String(carrier),
-              trackingCarrier: order.trackingCarrier || String(carrier),
-              lastTrackingUpdate: new Date(),
-            },
+          await ordersRepository.update(order.id, {
+            trackingSlug: String(carrier),
+            trackingCarrier: order.trackingCarrier || String(carrier),
+            lastTrackingUpdate: new Date(),
           });
           pushed++;
         } else {
@@ -117,7 +116,7 @@ export async function POST(req: NextRequest) {
       logger.error("Batch push error", {
         error: err instanceof Error ? err.message : String(err),
       });
-      errors += orders.length;
+      errors += ordersList.length;
     }
 
     offset += BATCH;

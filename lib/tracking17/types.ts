@@ -5,7 +5,7 @@
  * Replaces AfterShip for better coverage (3400+ carriers incl. La Poste Tunisienne).
  */
 
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "../db/schema";
 
 /**
  * 9 main statuses from 17TRACK v2 API.

@@ -56,8 +56,12 @@ export const authService = {
   ) {
     const enc = this.encryptTokens(accessToken, refreshToken);
     const updated = await usersRepository.updateTokens(userId, {
-      accessToken: enc.accessToken,
-      refreshToken: enc.refreshToken,
+      accessToken: enc.accessToken.ciphertext,
+      accessTokenIv: enc.accessToken.iv,
+      accessTokenAuth: enc.accessToken.authTag,
+      refreshToken: enc.refreshToken.ciphertext,
+      refreshTokenIv: enc.refreshToken.iv,
+      refreshTokenAuth: enc.refreshToken.authTag,
       tokenExpiresAt,
     });
     logger.info("Tokens saved", { userId });

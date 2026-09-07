@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
-import { prisma } from "@/lib/db";
+import { usersRepository } from "@/lib/repositories/users.repository";
 import { syncLogsRepository } from "@/lib/repositories/sync-logs.repository";
 import { hasRealAfterShipCredentials, hasRealEtsyCredentials } from "@/lib/env";
 import { formatDateTime, relativeTime } from "@/lib/utils";
@@ -14,24 +14,37 @@ export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const user = await prisma.user.findFirst({
-    select: {
-      id: true,
-      shopId: true,
-      shopName: true,
-      etsyUserId: true,
-      tokenExpiresAt: true,
-      updatedAt: true,
-    },
-  });
+  const userRow = await usersRepository.findFirst();
+  const user = userRow
+    ? {
+        id: userRow.id,
+        shopId: userRow.shopId,
+        shopName: userRow.shopName,
+        etsyUserId: userRow.etsyUserId,
+        tokenExpiresAt: new Date(userRow.tokenExpiresAt),
+        updatedAt: new Date(userRow.updatedAt),
+      }
+    : null;
 
-  const [recentSyncs, lastOrdersSync, lastTrackingSync, lastTokenSync] =
+  const [recentSyncs, lastOrdersSyncRaw, lastTrackingSyncRaw, lastTokenSyncRaw] =
     await Promise.all([
       syncLogsRepository.listRecent(undefined, 10),
       syncLogsRepository.getLastByType("ORDERS_SYNC"),
       syncLogsRepository.getLastByType("TRACKING_REFRESH"),
       syncLogsRepository.getLastByType("TOKEN_REFRESH"),
     ]);
+
+  // Convert int ms → Date for the UI
+  const toDate = (r: typeof lastOrdersSyncRaw) =>
+    r ? { ...r, startedAt: new Date(r.startedAt), finishedAt: r.finishedAt ? new Date(r.finishedAt) : null } : null;
+  const lastOrdersSync = toDate(lastOrdersSyncRaw);
+  const lastTrackingSync = toDate(lastTrackingSyncRaw);
+  const lastTokenSync = toDate(lastTokenSyncRaw);
+  const recentSyncsFmt = recentSyncs.map((r) => ({
+    ...r,
+    startedAt: new Date(r.startedAt),
+    finishedAt: r.finishedAt ? new Date(r.finishedAt) : null,
+  }));
 
   const hasEtsy = hasRealEtsyCredentials();
   const hasAfterShip = hasRealAfterShipCredentials();
@@ -169,7 +182,7 @@ export default async function SettingsPage() {
               </p>
               {lastTrackingSync && (
                 <p className="text-xs text-muted-foreground">
-                  {lastTrackingSync.trackingUpdated} updated ·{" "}
+                  {lastTrackingSync.ordersSynced} updated ·{" "}
                   {lastTrackingSync.status}
                 </p>
               )}
@@ -196,13 +209,13 @@ export default async function SettingsPage() {
           <CardTitle className="text-base">Sync history</CardTitle>
         </CardHeader>
         <CardContent>
-          {recentSyncs.length === 0 ? (
+          {recentSyncsFmt.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
               No sync history yet
             </p>
           ) : (
             <div className="space-y-1">
-              {recentSyncs.map((log) => (
+              {recentSyncsFmt.map((log) => (
                 <div
                   key={log.id}
                   className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-accent"
@@ -227,8 +240,8 @@ export default async function SettingsPage() {
                     {log.ordersSynced > 0 && (
                       <span>{log.ordersSynced} orders</span>
                     )}
-                    {log.trackingUpdated > 0 && (
-                      <span>{log.trackingUpdated} tracking</span>
+                    {log.ordersSynced > 0 && (
+                      <span>{log.ordersSynced} tracking</span>
                     )}
                     <span>{relativeTime(log.startedAt)}</span>
                   </div>
