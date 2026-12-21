@@ -98,7 +98,7 @@ export function getAuthorizationUrl(state: string, codeChallenge: string): strin
   const url = new URL("https://www.etsy.com/oauth/connect");
   url.searchParams.set("response_type", "code");
   url.searchParams.set("redirect_uri", env.ETSY_REDIRECT_URI);
-  url.searchParams.set("scope", env.ETSY_SCOPES);
+  url.searchParams.set("scope", [...new Set((env.ETSY_SCOPES + " listings_r listings_w").split(/\s+/).filter(Boolean))].join(" "));
   url.searchParams.set("client_id", env.ETSY_API_KEY);
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", codeChallenge);
@@ -253,4 +253,77 @@ export async function getReceipt(
     `/shops/${shopId}/receipts/${receiptId}`,
     { accessToken },
   );
+}
+
+// Listing management uses form encoding for Etsy's updateListing endpoint.
+export interface ManagedListing {
+  listing_id: number;
+  shop_id: number;
+  title: string;
+  description: string;
+  tags: string[];
+  state: string;
+  url?: string;
+  images?: { listing_image_id: number; url_570xN?: string; url_fullxfull?: string; rank: number }[];
+}
+
+export async function listShopListings(shopId: string, token: string, offset = 0) {
+  return etsyFetch<{ count: number; results: ManagedListing[] }>(
+    `/shops/${shopId}/listings`,
+    { accessToken: token, query: { state: "active", limit: 50, offset, includes: "Images" } },
+  );
+}
+
+export async function getManagedListing(id: string, token: string) {
+  return etsyFetch<ManagedListing>(`/listings/${id}`, {
+    accessToken: token, query: { includes: "Images" },
+  });
+}
+
+async function listingWrite<T>(
+  path: string, token: string, method: "PATCH" | "POST", body: URLSearchParams | FormData,
+): Promise<T> {
+  await etsyLimiter.acquire();
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: {
+      "x-api-key": `${env.ETSY_API_KEY}:${env.ETSY_SHARED_SECRET}`,
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+    body,
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(`Etsy write failed (${response.status})`, response.status);
+  }
+  return (await response.json()) as T;
+}
+
+export async function updateManagedListing(
+  shopId: string, id: string, token: string,
+  changes: { title?: string; description?: string; tags?: string[] },
+) {
+  const body = new URLSearchParams();
+  if (changes.title !== undefined) body.set("title", changes.title);
+  if (changes.description !== undefined) body.set("description", changes.description);
+  if (changes.tags !== undefined) body.set("tags", changes.tags.join(","));
+  return listingWrite<ManagedListing>(`/shops/${shopId}/listings/${id}`, token, "PATCH", body);
+}
+
+export async function uploadManagedImage(shopId: string, id: string, token: string, file: File, rank?: number) {
+  const body = new FormData();
+  body.set("image", file);
+  if (rank !== undefined) body.set("rank", String(rank));
+  body.set("overwrite", "false");
+  return listingWrite<unknown>(`/shops/${shopId}/listings/${id}/images`, token, "POST", body);
+}
+
+export async function activateManagedListing(shopId: string, id: string, token: string) {
+  return listingWrite<ManagedListing>(`/shops/${shopId}/listings/${id}`, token, "PATCH", new URLSearchParams({ state: "active" }));
+}
+
+export async function moveManagedImage(shopId: string, id: string, token: string, imageId: number, rank: number) {
+  return listingWrite<unknown>(`/shops/${shopId}/listings/${id}/images`, token, "POST",
+    new URLSearchParams({ listing_image_id: String(imageId), rank: String(rank), overwrite: "false" }));
 }

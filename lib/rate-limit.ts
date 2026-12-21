@@ -5,7 +5,7 @@
  * AfterShip: 10 req/s on free plan.
  *
  * Usage:
- *   const limiter = new TokenBucket({ capacity: 10, refillRate: 10 });
+ *   const limiter = new TokenBucket({ capacity: 1, refillRate: 3 });
  *   await limiter.acquire();
  *   await fetch(...);
  */

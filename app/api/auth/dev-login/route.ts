@@ -14,9 +14,8 @@ import { env } from "@/lib/env";
  */
 export async function POST() {
   const isDev = env.NODE_ENV !== "production";
-  const demoEnabled = env.SEED_DATA === true; // re-using SEED_DATA flag
 
-  if (!isDev && !demoEnabled) {
+  if (!isDev) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

@@ -185,3 +185,29 @@ enum SyncStatus {
   FAILED
   PARTIAL
 }
+
+// Records listing edits for review and recovery.
+model ListingEdit {
+  id        String   @id @default(cuid())
+  shopId    String
+  listingId String
+  kind      String
+  status    String
+  before    Json
+  requested Json
+  createdAt DateTime @default(now())
+
+  @@index([shopId, listingId, createdAt])
+}
+
+model ListingNotification {
+  id            String   @id @default(cuid())
+  shopId        String
+  listingId     String
+  completionKey String
+  status        String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([shopId, listingId, completionKey])
+}

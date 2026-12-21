@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  Tags,
   BarChart3,
   LayoutDashboard,
   Package,
@@ -23,6 +24,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/listings", label: "Listings", icon: Tags },
   { href: "/orders", label: "Orders", icon: Package },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/api-status", label: "API Status", icon: Activity },

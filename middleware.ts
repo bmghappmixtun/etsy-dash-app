@@ -22,6 +22,8 @@ const PUBLIC_PATHS = [
   "/api/auth/refresh-token",
   "/api/auth/dev-login",
   "/api/health",
+  "/api/mcp",
+  "/.well-known/oauth-protected-resource",
   "/api/jobs",
   "/api/admin/backfill-etsy-flags", // one-time backfill, gated by ?token=
 ];

@@ -227,3 +227,80 @@ npm run db:seed     # Seed fake data
 ## License
 
 MIT
+
+## Listing editor
+
+The Listings page manages active listings for the configured Etsy shop. It supports
+title, description and tag edits, image uploads, and a per-listing history of
+requested changes and previous values. Text changes are previewed before sending
+and read back from Etsy for verification. Image uploads add a photo to the listing.
+The editor does not delete listings, change prices or inventory, or reorder photos.
+
+### Setup
+
+1. Configure the existing Etsy OAuth credentials, `ETSY_USER_ID`,
+   `ETSY_SHOP_ID`, and `NEXT_PUBLIC_APP_URL` for the deployed app. The configured
+   user must match the Etsy account that authorizes access.
+2. Apply the new `20261219_listing_edits` Prisma migration using your normal
+   database deployment process, then generate the Prisma client.
+3. Deploy the application and sign in to Etsy again to grant `listings_r` and
+   `listings_w`. These scopes are included in the authorization request.
+4. Open Listings in the sidebar. Review changes before sending them to Etsy.
+   If a request is unconfirmed, inspect Etsy and the edit history before retrying.
+
+This app remains single-user and single-shop. The history is stored in the app
+database. Keep credentials and tokens on the server. Etsy API access and
+permissions must be approved for the configured app.
+
+## ChatGPT connection
+
+The optional stateless Streamable HTTP MCP endpoint is `/api/mcp`. It exposes
+listing reads, text edits, photo uploads, photo rank changes and completion
+notifications. Every request requires a signed RS256 OAuth access token for
+the configured owner and resource. Etsy tokens stay on the server.
+
+### Configure
+
+1. Deploy the app over HTTPS with its existing Etsy and database settings.
+   Set `ETSY_USER_ID` and `ETSY_SHOP_ID` to the THMWorks owner and shop IDs.
+   Apply both new Prisma migrations with `npx prisma migrate deploy`, then
+   reconnect Etsy in the dashboard to grant `listings_r listings_w`.
+2. Configure an OAuth 2.1 identity provider that supports PKCE S256 and
+   ChatGPT client registration via CIMD, DCR or a predefined client. Configure
+   its audience as the exact HTTPS URL of this app's `/api/mcp`, and issue
+   RS256 access JWTs with `iss`, `aud`, `sub`, `exp` and space-separated
+   `scope` claims. Configure `etsy:read` and `etsy:write` permissions.
+   Set `MCP_OAUTH_ISSUER` to the exact issuer from its discovery document,
+   `MCP_OAUTH_AUDIENCE` to the resource URL, and `MCP_OWNER_SUB` to the
+   owner's subject identifier. Discovery and JWKS must use the issuer origin.
+   Restrict authorization to the owner. Never put secrets in Git.
+3. For completion emails configure `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM`
+   (a verified sender) and `NOTIFY_EMAIL_TO` (the owner's address). No email
+   is sent until completion is requested. Sending uses a persistent
+   notification record to avoid duplicate emails. If delivery is unconfirmed,
+   inspect the provider before manually resolving the record.
+4. Add the deployed `/api/mcp` URL as a custom app in ChatGPT developer mode
+   and complete the provider's OAuth flow. Check the read tools first.
+   The resource metadata is available at
+   `/.well-known/oauth-protected-resource/api/mcp`.
+
+### Workflow and limits
+
+Read the listing and check the product before writing. Upload photos one at a
+time with `etsy_upload_photo`, using JPEG or PNG up to 3 MB. The optional
+rank requests a display position without overwriting an existing image.
+`etsy_move_photo` requests a new rank for an existing image. Check the
+verified result and read back the gallery after each move. Etsy controls
+whether a rank change succeeds. Existing photos are retained.
+
+After reviewing the gallery, call `etsy_complete_listing` with the expected
+photo IDs in their desired leading order and a stable completion key. It
+checks the order and active state before sending the email. Activating a
+draft requires `activate: true` and may incur Etsy fees. Use it only with the
+owner's authorization. Active listing edits take effect on Etsy when written.
+
+The OAuth provider and email service require separate configuration. The
+integration is not connected to ChatGPT or deployed by merging this code
+alone. The server does not generate photos or certify their accuracy.
+See [OpenAI authentication guidance](https://developers.openai.com/plugins/build/auth)
+and [Etsy listing guidance](https://developers.etsy.com/documentation/tutorials/listings/).
