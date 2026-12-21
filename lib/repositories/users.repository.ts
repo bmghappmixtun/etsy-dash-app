@@ -23,23 +23,23 @@ export const usersRepository = {
     tokenExpiresAt: Date;
     scopes: string;
   }) {
-    // Single-user app: delete any existing user and create the new one
-    // (there should only ever be one)
-    await prisma.user.deleteMany({});
-    return prisma.user.create({
-      data: {
-        etsyUserId: data.etsyUserId,
-        shopId: data.shopId,
-        shopName: data.shopName,
-        accessToken: data.accessToken.ciphertext,
-        accessTokenIv: data.accessToken.iv,
-        accessTokenAuth: data.accessToken.authTag,
-        refreshToken: data.refreshToken.ciphertext,
-        refreshTokenIv: data.refreshToken.iv,
-        refreshTokenAuth: data.refreshToken.authTag,
-        tokenExpiresAt: data.tokenExpiresAt,
-        scopes: data.scopes,
-      },
+    const values = {
+      etsyUserId: data.etsyUserId,
+      shopId: data.shopId,
+      shopName: data.shopName,
+      accessToken: data.accessToken.ciphertext,
+      accessTokenIv: data.accessToken.iv,
+      accessTokenAuth: data.accessToken.authTag,
+      refreshToken: data.refreshToken.ciphertext,
+      refreshTokenIv: data.refreshToken.iv,
+      refreshTokenAuth: data.refreshToken.authTag,
+      tokenExpiresAt: data.tokenExpiresAt,
+      scopes: data.scopes,
+    };
+    return prisma.user.upsert({
+      where: { shopId: data.shopId },
+      create: values,
+      update: values,
     });
   },
 
