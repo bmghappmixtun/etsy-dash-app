@@ -63,6 +63,12 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    // Etsy access tokens are prefixed with the authenticated Etsy user ID.
+    // Only the configured owner may replace this single-user app session.
+    if (tokenResponse.access_token.split(".")[0] !== userId) {
+      throw new Error("Etsy account does not match the configured owner");
+    }
+
     // Encrypt tokens
     const enc = authService.encryptTokens(
       tokenResponse.access_token,
@@ -83,7 +89,7 @@ export async function GET(req: NextRequest) {
       accessToken: enc.accessToken,
       refreshToken: enc.refreshToken,
       tokenExpiresAt,
-      scopes: env.ETSY_SCOPES,
+      scopes: tokenResponse.scope || [...new Set((env.ETSY_SCOPES + " listings_r listings_w").split(/\s+/).filter(Boolean))].join(" "),
     });
 
     // Set session cookie
