@@ -27,7 +27,7 @@ const envSchema = z.object({
     "http://localhost:3000/api/auth/etsy/callback",
   ),
   ETSY_SCOPES: devString(
-    "transactions_r transactions_w listings_r profile_r",
+    "transactions_r transactions_w listings_r listings_w profile_r",
   ),
   // Etsy shop/user (look up via API or hardcode for single-user apps)
   // Optional in dev, required in prod only when OAuth is actually used.
@@ -62,6 +62,14 @@ const envSchema = z.object({
   // App
   NEXT_PUBLIC_APP_URL: devString("http://localhost:3000"),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+
+  // Optional ChatGPT MCP integration. Configure all values before enabling it.
+  MCP_OAUTH_ISSUER: z.string().optional().default(""),
+  MCP_OAUTH_AUDIENCE: z.string().optional().default(""),
+  MCP_OWNER_SUB: z.string().optional().default(""),
+  RESEND_API_KEY: z.string().optional().default(""),
+  NOTIFY_EMAIL_FROM: z.string().optional().default(""),
+  NOTIFY_EMAIL_TO: z.string().optional().default(""),
 
   // Optional Sentry
   SENTRY_DSN: z.string().optional(),
